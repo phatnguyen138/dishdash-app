@@ -23,11 +23,13 @@ defmodule FoodWheelWeb.WheelLive do
      |> assign(:show_result, false)
      |> assign(:winner, nil)
      |> assign(:spin_count, 0)
+     |> assign(:rotation, 0)
      |> assign(:last_extra_degrees, nil)
      |> assign(:current_user, current_user)
      |> assign(:coords, %{lat: 10.7769, lng: 106.7009})
      |> assign(:nearby_users, [])
      |> assign(:restaurants, [])
+     |> assign(:ai_loading, false)
      |> assign(:pending_result, nil)
      |> assign(:spin_token, 0)
      |> assign(:spin_error, nil)}
@@ -52,15 +54,21 @@ defmodule FoodWheelWeb.WheelLive do
     else
       extra_degrees = Enum.random(0..359)
       winner = Wheel.winner(socket.assigns.selected_cuisine, extra_degrees)
-
       current_user = socket.assigns.current_user
       coords = socket.assigns.coords
 
-      restaurants =
-        case AI.restaurants_for_spin_result(winner.name, coords) do
-          {:ok, list} -> list
-          {:error, _reason} -> []
-        end
+      # Start AI fetch in background so the UI updates immediately
+      lv_pid = self()
+
+      Task.start(fn ->
+        result =
+          case AI.restaurants_for_spin_result(winner.name, coords) do
+            {:ok, list} -> {:ai_result, list}
+            {:error, reason} -> {:ai_error, reason}
+          end
+
+        send(lv_pid, result)
+      end)
 
       {maybe_user, nearby_users, spin_error} =
         if current_user do
@@ -86,18 +94,25 @@ defmodule FoodWheelWeb.WheelLive do
           {nil, [], "Chưa có current_user trong session; đang chạy chế độ demo."}
         end
 
+      new_spin_count = socket.assigns.spin_count + 1
+      new_rotation = new_spin_count * 1800 + extra_degrees
+
       {:noreply,
        socket
        |> assign(:is_spinning, true)
        |> assign(:show_result, false)
        |> assign(:winner, nil)
-       |> assign(:spin_count, socket.assigns.spin_count + 1)
+       |> assign(:spin_count, new_spin_count)
+       |> assign(:rotation, new_rotation)
        |> assign(:last_extra_degrees, extra_degrees)
        |> assign(:current_user, maybe_user)
+       |> assign(:nearby_users, nearby_users)
+       |> assign(:restaurants, [])
+       |> assign(:ai_loading, true)
        |> assign(:pending_result, %{
          winner: winner,
          nearby_users: nearby_users,
-         restaurants: restaurants
+         restaurants: []
        })
        |> assign(:spin_error, spin_error)
        |> schedule_spin_finish()}
@@ -116,6 +131,26 @@ defmodule FoodWheelWeb.WheelLive do
     else
       {:noreply, socket}
     end
+  end
+
+  @impl true
+  def handle_info({:ai_result, restaurants}, socket) do
+    pending = socket.assigns.pending_result || %{winner: nil, nearby_users: [], restaurants: []}
+    updated_pending = %{pending | restaurants: restaurants}
+
+    {:noreply,
+     socket
+     |> assign(:restaurants, restaurants)
+     |> assign(:ai_loading, false)
+     |> assign(:pending_result, updated_pending)}
+  end
+
+  @impl true
+  def handle_info({:ai_error, _reason}, socket) do
+    {:noreply,
+     socket
+     |> assign(:restaurants, [])
+     |> assign(:ai_loading, false)}
   end
 
   defp finalize_spin(socket) do
@@ -180,25 +215,52 @@ defmodule FoodWheelWeb.WheelLive do
         </div>
       </section>
 
-      <section class="bg-white rounded-3xl p-6 shadow-sm transition-all duration-300 hover:shadow-md">
-        <h2 class="text-lg font-bold mb-3">Món trong vòng quay (<%= @selected_cuisine %>)</h2>
-        <ul class="grid grid-cols-2 gap-2 text-sm">
-          <li :for={item <- @items} class="bg-[#F8F9FB] rounded-xl px-3 py-2 flex items-center gap-2">
-            <span class="inline-block w-3 h-3 rounded-full" style={"background-color: #{item.color}"}></span>
-            <span class="font-semibold"><%= item.name %></span>
-          </li>
-        </ul>
+      <section class="flex flex-col items-center justify-center py-4">
+        <div class="relative w-80 h-80 drop-shadow-2xl">
+          <%!-- Pointer --%>
+          <div class="absolute -top-6 left-1/2 -translate-x-1/2 z-30">
+            <div
+              class="w-10 h-10 bg-[#FF4757] shadow-xl"
+              style="clip-path: polygon(50% 100%, 0 0, 100% 0);"
+            />
+          </div>
 
-        <button
-          phx-click="spin"
-          class={[
-            "mt-6 w-full bg-[#FF4757] text-white font-black py-3 rounded-2xl transition-all duration-300",
-            if(@is_spinning, do: "opacity-70 scale-[0.99]", else: "")
-          ]}
-          disabled={@is_spinning}
-        >
-          <%= if @is_spinning, do: "Đang quay...", else: "GO" %>
-        </button>
+          <%!-- Wheel --%>
+          <div
+            class="w-full h-full rounded-full border-[10px] border-white shadow-[0_0_60px_rgba(0,0,0,0.2)] overflow-hidden relative"
+            style={"background: #{conic_gradient(@items)}; transform: rotate(#{@rotation}deg); transition: transform 4s cubic-bezier(0.15, 0, 0.15, 1);"}
+          >
+            <%!-- Labels - each rotated to center of its segment, counter-rotating during spin --%>
+            <div
+              :for={{item, index} <- Enum.with_index(@items)}
+              class="absolute top-0 left-1/2 h-1/2 w-[140px] -ml-[70px] origin-bottom flex flex-col items-center pt-14"
+              style={"transform: rotate(#{label_rotation(index)}deg);"}
+            >
+              <div
+                class="w-full flex flex-col items-center justify-center"
+                style={"transform: rotate(#{-label_rotation(index) - @rotation}deg); transition: transform 4s cubic-bezier(0.15, 0, 0.15, 1);"}
+              >
+                <span class="text-[13px] font-black text-white uppercase tracking-tighter text-center px-1 leading-none drop-shadow-lg select-none whitespace-nowrap">
+                  <%= item.name %>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <%!-- Center GO Button --%>
+          <button
+            phx-click="spin"
+            disabled={@is_spinning}
+            class={[
+              "absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-20 h-20 bg-white rounded-full shadow-2xl z-20 flex items-center justify-center border-4 border-[#F1F2F6] active:scale-90 transition-transform duration-150",
+              if(@is_spinning, do: "opacity-80 scale-100 cursor-default", else: "cursor-pointer")
+            ]}
+          >
+            <div class="w-14 h-14 bg-gradient-to-br from-[#FF4757] to-[#ffa502] rounded-full flex items-center justify-center text-white font-black text-lg shadow-inner">
+              <%= if @is_spinning, do: "...", else: "GO" %>
+            </div>
+          </button>
+        </div>
       </section>
 
       <div :if={@show_result and @winner} class="fixed inset-0 z-40" phx-mounted={JS.transition({"ease-out duration-200", "opacity-0", "opacity-100"})}>
@@ -226,8 +288,12 @@ defmodule FoodWheelWeb.WheelLive do
           </div>
 
           <div class="mt-5">
-            <h4 class="font-bold text-sm mb-2">Gợi ý quán (<%= length(@restaurants) %>)</h4>
-            <ul class="space-y-1 text-sm text-[#747d8c]">
+            <h4 class="font-bold text-sm mb-2">Gợi ý quán</h4>
+            <div :if={@ai_loading} class="flex items-center gap-2 text-sm text-[#747d8c]">
+              <span class="inline-block w-4 h-4 border-2 border-[#FF4757] border-t-transparent rounded-full animate-spin"></span>
+              <span>Đang tìm quán ngon...</span>
+            </div>
+            <ul :if={!@ai_loading} class="space-y-1 text-sm text-[#747d8c]">
               <li :for={r <- @restaurants}>
                 <span class="font-semibold text-[#2f3542]"><%= r.name %></span>
                 <span :if={r.address}> - <%= r.address %></span>
@@ -242,6 +308,7 @@ defmodule FoodWheelWeb.WheelLive do
                 </a>
               </li>
             </ul>
+            <p :if={!@ai_loading and @restaurants == []} class="text-sm text-[#747d8c]">Không tìm thấy quán phù hợp.</p>
           </div>
 
           <button phx-click="close_result" class="w-full mt-5 bg-[#F1F2F6] text-[#2f3542] py-2.5 rounded-xl font-bold text-sm">
@@ -262,6 +329,22 @@ defmodule FoodWheelWeb.WheelLive do
     </div>
     """
   end
+
+  defp conic_gradient(items) do
+    segments =
+      items
+      |> Enum.with_index()
+      |> Enum.map(fn {item, index} ->
+        start_deg = index * 60
+        end_deg = start_deg + 60
+        "#{item.color} #{start_deg}deg #{end_deg}deg"
+      end)
+      |> Enum.join(", ")
+
+    "conic-gradient(from -30deg, #{segments})"
+  end
+
+  defp label_rotation(index), do: index * 60 + 3
 
   defp tab_class(true),
     do: "text-center py-3 text-xs font-black text-[#FF4757]"

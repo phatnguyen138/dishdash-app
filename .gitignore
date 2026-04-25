@@ -1,0 +1,44 @@
+/_build
+/cover
+/deps
+/doc
+/.fetch
+
+# Generated on crash by the VM
+erl_crash.dump
+
+# Generated on crash by NPM
+npm-debug.log
+
+# Local environment
+.env
+!.env.example
+
+# IDEs
+/.elixir_ls
+/.vscode
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Node (legacy React MVP)
+node_modules/
+
+# Database files
+*.db
+*.sqlite
+*.sqlite3
+
+# Log files
+*.log
+
+# Test artifacts
+/tmp
+
+# Phoenix asset build artifacts (keep source, ignore generated)
+/priv/static/assets/*.css.map
+/priv/static/assets/*.js.map
+
+# Old MVP
+legacy_react_mvp

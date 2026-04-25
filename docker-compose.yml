@@ -1,0 +1,14 @@
+services:
+  web:
+    build:
+      context: .
+      target: runtime
+    env_file:
+      - .env
+    environment:
+      PHX_SERVER: "true"
+      PORT: ${PORT:-4000}
+      RUN_MIGRATIONS: ${RUN_MIGRATIONS:-false}
+    ports:
+      - "${PORT:-4000}:4000"
+    restart: unless-stopped

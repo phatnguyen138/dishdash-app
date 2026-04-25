@@ -1,0 +1,5 @@
+{
+  "name": "Food Wheel UX",
+  "description": "A professional food decision wheel app with polished UX and animations.",
+  "requestFramePermissions": ["geolocation", "camera"]
+}

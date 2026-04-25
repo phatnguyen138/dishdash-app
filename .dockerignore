@@ -1,0 +1,13 @@
+.git
+.gitignore
+.DS_Store
+node_modules
+_build
+deps
+tmp
+coverage
+legacy_react_mvp
+README.md
+AGENTS.md
+MVP_TO_PHOENIX_MIGRATION.md
+SEPARATION_MANIFEST.md

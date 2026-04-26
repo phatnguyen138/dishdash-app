@@ -45,7 +45,9 @@ defmodule FoodWheel.MixProject do
       {:dns_cluster, "~> 0.1.1"},
       {:bandit, "~> 1.5"},
       {:ueberauth, "~> 0.10"},
-      {:ueberauth_google, "~> 0.12"}
+      {:ueberauth_google, "~> 0.12"},
+      {:dotenvy, "~> 1.0"},
+      {:meck, "~> 1.0", only: :test}
     ]
   end
 

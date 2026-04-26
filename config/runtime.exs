@@ -1,21 +1,25 @@
 import Config
+import Dotenvy
+
+source!([Path.absname(".env"), System.get_env()])
 
 if config_env() == :prod do
   database_url =
-    System.get_env("DATABASE_URL") ||
+    env!("DATABASE_URL", :string!) ||
       raise "environment variable DATABASE_URL is missing. Example: ecto://USER:PASS@HOST/DB"
 
   secret_key_base =
-    System.get_env("SECRET_KEY_BASE") ||
+    env!("SECRET_KEY_BASE", :string!) ||
       raise "environment variable SECRET_KEY_BASE is missing. Generate with: mix phx.gen.secret"
 
-  host = System.get_env("PHX_HOST") || "example.com"
-  port = String.to_integer(System.get_env("PORT") || "4000")
+  host = env!("PHX_HOST", :string, "example.com")
+  port = env!("PORT", :integer, 4000)
 
   config :food_wheel, FoodWheel.Repo,
     url: database_url,
-    pool_size: String.to_integer(System.get_env("POOL_SIZE") || "10"),
-    socket_options: if(System.get_env("ECTO_IPV6") in ["true", "1"], do: [:inet6], else: [])
+    pool_size: env!("POOL_SIZE", :integer, 10),
+    socket_options:
+      if(env!("ECTO_IPV6", :string, "false") in ["true", "1"], do: [:inet6], else: [])
 
   config :food_wheel, FoodWheelWeb.Endpoint,
     url: [host: host, port: 443, scheme: "https"],
@@ -25,9 +29,12 @@ if config_env() == :prod do
 end
 
 config :ueberauth, Ueberauth.Strategy.Google.OAuth,
-  client_id: System.fetch_env!("GOOGLE_CLIENT_ID"),
-  client_secret: System.fetch_env!("GOOGLE_CLIENT_SECRET")
+  client_id: env!("GOOGLE_CLIENT_ID", :string!),
+  client_secret: env!("GOOGLE_CLIENT_SECRET", :string!)
 
 config :food_wheel, :gemini,
-  api_key: System.fetch_env!("GEMINI_API_KEY"),
-  model: System.get_env("GEMINI_MODEL") || "gemini-2.5-flash"
+  api_key: env!("GEMINI_API_KEY", :string!),
+  model: env!("GEMINI_MODEL", :string, "gemini-2.5-flash")
+
+# Goong.io API (New) - enable at: https://goong.io
+config :food_wheel, :goong, api_key: env!("GOONG_API_KEY", :string!)

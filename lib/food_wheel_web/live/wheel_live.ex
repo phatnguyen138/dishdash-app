@@ -146,7 +146,10 @@ defmodule FoodWheelWeb.WheelLive do
   end
 
   @impl true
-  def handle_info({:ai_error, _reason}, socket) do
+  def handle_info({:ai_error, reason}, socket) do
+    require Logger
+    Logger.warning("Wheel spin AI error: #{inspect(reason)}")
+
     {:noreply,
      socket
      |> assign(:restaurants, [])

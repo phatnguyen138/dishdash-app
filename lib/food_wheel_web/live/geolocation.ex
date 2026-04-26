@@ -1,5 +1,5 @@
 defmodule FoodWheelWeb.Geolocation do
-  import Phoenix.Component, only: [assign: 2, assign: 3]
+  import Phoenix.Component, only: [assign: 3]
 
   def on_mount(:default, _params, _session, socket) do
     if Map.has_key?(socket.assigns, :coords) do

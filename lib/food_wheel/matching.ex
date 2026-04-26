@@ -12,14 +12,39 @@ defmodule FoodWheel.Matching do
           outgoing: [Match.t()]
         }
 
-  @spec find_nearby_candidates(User.t(), String.t(), String.t()) :: [User.t()]
-  def find_nearby_candidates(%User{} = current_user, winner_food, cuisine) do
+  @default_radius_km 5.0
+
+  @spec find_nearby_candidates(User.t(), String.t(), String.t(), map(), float()) ::
+          [User.t()]
+  def find_nearby_candidates(
+        %User{} = current_user,
+        winner_food,
+        cuisine,
+        %{lat: cur_lat, lng: cur_lng},
+        radius_km \\ @default_radius_km
+      ) do
     User
     |> where([u], u.id != ^current_user.id and u.last_cuisine == ^cuisine)
+    |> where([u], not is_nil(u.lat) and not is_nil(u.lng))
+    |> where(
+      [u],
+      fragment(
+        "6371 * acos(
+          cos(radians(?)) * cos(radians(?)) *
+          cos(radians(?) - radians(?)) +
+          sin(radians(?)) * sin(radians(?))
+        ) <= ?",
+        ^cur_lat,
+        u.lat,
+        u.lng,
+        ^cur_lng,
+        ^cur_lat,
+        u.lat,
+        ^radius_km
+      )
+    )
     |> order_by(
-      [
-        u
-      ],
+      [u],
       desc: fragment("CASE WHEN ? = ? THEN 1 ELSE 0 END", u.last_food, ^winner_food),
       desc: u.updated_at
     )

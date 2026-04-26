@@ -81,7 +81,8 @@ defmodule FoodWheelWeb.WheelLive do
                 Matching.find_nearby_candidates(
                   updated_user,
                   winner.name,
-                  socket.assigns.selected_cuisine
+                  socket.assigns.selected_cuisine,
+                  socket.assigns.coords
                 )
 
               {updated_user, nearby, nil}

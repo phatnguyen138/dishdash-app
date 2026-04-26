@@ -35,6 +35,10 @@ defmodule FoodWheelWeb.WheelLive do
   end
 
   @impl true
+  def handle_event("geolocation", params, socket) do
+    FoodWheelWeb.Geolocation.handle_event("geolocation", params, socket)
+  end
+
   def handle_event("select_cuisine", %{"cuisine" => cuisine}, socket) do
     if socket.assigns.is_spinning do
       {:noreply, socket}

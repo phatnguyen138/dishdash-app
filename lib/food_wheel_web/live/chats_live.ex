@@ -36,6 +36,10 @@ defmodule FoodWheelWeb.ChatsLive do
   end
 
   @impl true
+  def handle_event("geolocation", params, socket) do
+    FoodWheelWeb.Geolocation.handle_event("geolocation", params, socket)
+  end
+
   def handle_event("select_room", %{"id" => room_id}, socket) do
     {:noreply, socket |> assign(:active_room_id, room_id) |> load_messages_for_active_room()}
   end

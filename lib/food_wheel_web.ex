@@ -29,6 +29,8 @@ defmodule FoodWheelWeb do
       use Phoenix.LiveView,
         layout: {FoodWheelWeb.Layouts, :app}
 
+      on_mount(FoodWheelWeb.Geolocation)
+
       unquote(html_helpers())
     end
   end

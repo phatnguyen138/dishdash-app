@@ -145,7 +145,7 @@ defmodule FoodWheel.Places do
 
     url =
       if is_number(lat) and is_number(lng) do
-        "https://www.google.com/maps?q=#{lat},#{lng}"
+        "https://www.google.com/maps/search/#{URI.encode_www_form(name || "")}/@#{lat},#{lng}"
       else
         nil
       end

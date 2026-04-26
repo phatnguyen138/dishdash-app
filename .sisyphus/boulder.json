@@ -1,0 +1,49 @@
+{
+  "active_plan": "/home/phatvoid/Projects/dishdash-app/.sisyphus/plans/spin-wheel-improvements.md",
+  "started_at": "2026-04-26T08:10:00.594Z",
+  "session_ids": [
+    "ses_23741ffdaffed474zVtY5YSCRV"
+  ],
+  "plan_name": "spin-wheel-improvements",
+  "worktree_path": null,
+  "session_origins": {
+    "ses_23741ffdaffed474zVtY5YSCRV": "direct"
+  },
+  "task_sessions": {
+    "todo:1": {
+      "task_key": "todo:1",
+      "task_label": "1",
+      "task_title": "Remove debug info from result modal",
+      "session_id": "ses_237269bf5ffeMDUFXXELp7tXqu",
+      "agent": "Sisyphus-Junior",
+      "category": "quick",
+      "updated_at": "2026-04-26T08:13:48.709Z"
+    },
+    "todo:4": {
+      "task_key": "todo:4",
+      "task_label": "4",
+      "task_title": "Update Places test for new URL format",
+      "session_id": "ses_237267663ffeFwAM7B091qd6ZH",
+      "agent": "Sisyphus-Junior",
+      "category": "quick",
+      "updated_at": "2026-04-26T08:17:50.462Z"
+    },
+    "todo:6": {
+      "task_key": "todo:6",
+      "task_label": "6",
+      "task_title": "Wire geolocation into WheelLive",
+      "session_id": "ses_237269bf5ffeMDUFXXELp7tXqu",
+      "agent": "Sisyphus-Junior",
+      "category": "unspecified-high",
+      "updated_at": "2026-04-26T08:21:22.581Z"
+    },
+    "final-wave:f1": {
+      "task_key": "final-wave:f1",
+      "task_label": "F1",
+      "task_title": "**Plan Compliance Audit** — `oracle`",
+      "session_id": "ses_2371c8bcbffeQDJeftTT1aVPr5",
+      "agent": "oracle",
+      "updated_at": "2026-04-26T08:24:48.483Z"
+    }
+  }
+}

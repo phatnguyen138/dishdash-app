@@ -63,12 +63,15 @@ defmodule FoodWheel.PlacesTest do
 
       first = Enum.at(suggestions, 0)
       assert first.name == "Bún Chả Hương Liên"
-      assert first.url == "https://www.google.com/maps?q=10.7769,106.7009"
+
+      assert first.url ==
+               "https://www.google.com/maps/search/B%C3%BAn%20Ch%E1%BA%A3%20H%C6%B0%C6%A1ng%20Li%C3%AAn/@10.7769,106.7009"
+
       assert first.address == "123 Lê Lợi, Hồ Chí Minh, Vietnam"
 
       second = Enum.at(suggestions, 1)
       assert second.name == "Phở Lò"
-      assert second.url == "https://www.google.com/maps?q=10.8,106.7"
+      assert second.url == "https://www.google.com/maps/search/Ph%E1%BB%9F%20L%C3%B2/@10.8,106.7"
       assert second.address == "456 Nguyễn Huệ, Hồ Chí Minh, Vietnam"
     end
 

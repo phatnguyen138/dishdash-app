@@ -26,7 +26,6 @@ defmodule FoodWheelWeb.WheelLive do
      |> assign(:rotation, 0)
      |> assign(:last_extra_degrees, nil)
      |> assign(:current_user, current_user)
-     |> assign(:coords, %{lat: 10.7769, lng: 106.7009})
      |> assign(:nearby_users, [])
      |> assign(:restaurants, [])
      |> assign(:ai_loading, false)
@@ -186,6 +185,7 @@ defmodule FoodWheelWeb.WheelLive do
   def render(assigns) do
     ~H"""
     <div class="min-h-screen bg-[#F1F2F6] text-[#2f3542] p-6 pb-24">
+      <div id="geolocation-hook" phx-hook="Geolocation" class="hidden"></div>
       <header class="mb-6">
         <div class="flex items-start justify-between gap-3">
           <div>
@@ -274,9 +274,6 @@ defmodule FoodWheelWeb.WheelLive do
 
           <h3 class="text-2xl font-bold text-[#FF4757] text-center">Chốt món: <%= @winner.name %></h3>
           <p class="text-sm text-[#747d8c] mt-1 text-center">Quán ngon & bạn cùng ăn gần đây</p>
-          <p class="text-xs text-[#747d8c] mt-1 text-center">
-            extra=<%= @last_extra_degrees %>, idx=<%= FoodWheel.Wheel.winning_index(@last_extra_degrees || 0) %>
-          </p>
 
           <p :if={@spin_error} class="text-xs text-amber-600 mt-3"><%= @spin_error %></p>
 

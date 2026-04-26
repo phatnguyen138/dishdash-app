@@ -1,10 +1,11 @@
 import Config
 
 config :food_wheel, FoodWheel.Repo,
-  username: "postgres",
-  password: "postgres",
-  hostname: "localhost",
-  database: "food_wheel_dev",
+  username: System.get_env("POSTGRES_USER") || "postgres",
+  password: System.get_env("POSTGRES_PASSWORD") || "postgres",
+  hostname: System.get_env("POSTGRES_HOST") || "localhost",
+  database: System.get_env("POSTGRES_DB") || "food_wheel_dev",
+  port: String.to_integer(System.get_env("POSTGRES_PORT") || "5432"),
   stacktrace: true,
   show_sensitive_data_on_connection_error: true,
   pool_size: 10

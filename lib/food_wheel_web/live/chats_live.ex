@@ -22,7 +22,6 @@ defmodule FoodWheelWeb.ChatsLive do
      |> assign(:message_text, "")
      |> assign(:suggestions, [])
      |> assign(:subscribed_room_ids, MapSet.new())
-     |> assign(:coords, %{lat: 10.7769, lng: 106.7009})
      |> assign(:suggestion_location, "TP. Hồ Chí Minh")
      |> assign(:chat_error, nil)
      |> load_chat_state()}
@@ -118,6 +117,7 @@ defmodule FoodWheelWeb.ChatsLive do
   def render(assigns) do
     ~H"""
     <div class="min-h-screen bg-[#F1F2F6] text-[#2f3542] p-6 pb-24">
+      <div id="geolocation-hook-chat" phx-hook="Geolocation" class="hidden"></div>
       <div class="flex items-start justify-between gap-3 mb-2">
         <h1 class="text-2xl font-black">Tin nhắn</h1>
         <div class="text-right">

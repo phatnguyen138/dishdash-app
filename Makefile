@@ -17,15 +17,15 @@ assets.deploy: assets.setup ## Build assets for production
 	MIX_ENV=prod mix esbuild default --minify
 
 setup: deps assets ## Setup project (deps + assets + database)
-	set -a && source .env && set +a && mix ecto.setup
+	set -a && . ./.env && set +a && mix ecto.setup
 
 dev: assets ## Start Phoenix server in development (loads .env)
-	set -a && source .env && set +a && mix phx.server
+	set -a && . ./.env && set +a && mix phx.server
 
 server: dev ## Alias for dev
 
 test: ## Run the test suite (loads .env)
-	set -a && source .env && set +a && mix test
+	set -a && . ./.env && set +a && mix test
 
 format: ## Format Elixir code
 	mix format
@@ -35,16 +35,16 @@ clean: ## Clean build artifacts
 	rm -rf _build
 
 reset: ## Reset the database (drop, create, migrate, seed)
-	set -a && source .env && set +a && mix ecto.reset
+	set -a && . ./.env && set +a && mix ecto.reset
 
 migrate: ## Run database migrations
-	set -a && source .env && set +a && mix ecto.migrate
+	set -a && . ./.env && set +a && mix ecto.migrate
 
 migrate.seed: migrate ## Run migrations then seed
-	set -a && source .env && set +a && mix run priv/repo/seeds.exs
+	set -a && . ./.env && set +a && mix run priv/repo/seeds.exs
 
 console: ## Start IEx with the app loaded (loads .env)
-	set -a && source .env && set +a && iex -S mix
+	set -a && . ./.env && set +a && iex -S mix
 
 shell: ## Open a shell with .env loaded
-	set -a && source .env && set +a && exec $$SHELL
+	set -a && . ./.env && set +a && exec $$SHELL

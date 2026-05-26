@@ -1,6 +1,6 @@
 defmodule FoodWheelWeb.Auth do
   @moduledoc """
-  Session helpers for Google-authenticated users.
+  Session helpers for Google-authenticated and anonymous users.
   """
 
   import Plug.Conn
@@ -9,6 +9,7 @@ defmodule FoodWheelWeb.Auth do
   alias FoodWheel.Accounts
 
   @session_key "current_user_id"
+  @anonymous_key "anonymous_mode"
 
   def init(action), do: action
 
@@ -21,15 +22,30 @@ defmodule FoodWheelWeb.Auth do
     |> renew_session()
     |> put_session(@session_key, user.id)
     |> put_session("user_id", user.id)
+    |> delete_session(@anonymous_key)
+  end
+
+  def log_in_anonymous(conn) do
+    conn
+    |> renew_session()
+    |> put_session(@anonymous_key, true)
+    |> delete_session(@session_key)
+    |> delete_session("user_id")
   end
 
   def log_out_user(conn) do
-    configure_session(conn, drop: true)
+    conn
+    |> configure_session(drop: true)
   end
 
   def fetch_current_user(conn, _opts) do
     user_id = get_session(conn, @session_key) || get_session(conn, "user_id")
-    assign(conn, :current_user, if(is_binary(user_id), do: Accounts.get_user(user_id), else: nil))
+
+    user = if is_binary(user_id), do: Accounts.get_user(user_id), else: nil
+
+    conn
+    |> assign(:current_user, user)
+    |> assign(:anonymous_mode, is_nil(user) and !!get_session(conn, @anonymous_key))
   end
 
   def require_authenticated_user(conn, _opts) do

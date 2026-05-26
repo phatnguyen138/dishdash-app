@@ -19,6 +19,7 @@ defmodule FoodWheelWeb.Router do
   scope "/", FoodWheelWeb do
     pipe_through(:browser)
 
+    live("/", WheelLive)
     live("/login", LoginLive)
     get("/auth/sign_out", AuthController, :sign_out)
     delete("/auth/sign_out", AuthController, :sign_out)
@@ -30,7 +31,6 @@ defmodule FoodWheelWeb.Router do
   scope "/", FoodWheelWeb do
     pipe_through([:browser, :require_authenticated_user])
 
-    live("/", WheelLive)
     live("/matches", MatchesLive)
     live("/chats", ChatsLive)
     live("/journal", JournalLive)

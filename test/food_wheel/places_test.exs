@@ -237,14 +237,16 @@ defmodule FoodWheel.PlacesTest do
       assert {:error, {:goong_request_failed, :econnrefused}} = result
     end
 
-    test "autocomplete URL includes radius parameter" do
+    test "autocomplete URL includes radius and origin parameters" do
       auto_complete_response = %{
         "predictions" => [],
         "status" => "OK"
       }
 
       :meck.expect(Finch, :build, fn :get, url ->
-        assert url =~ "radius=5"
+        assert url =~ "radius=3"
+        assert url =~ "origin="
+        assert url =~ "v2/place/autocomplete"
         {:ok, :built_request}
       end)
 

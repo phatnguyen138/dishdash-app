@@ -22,10 +22,11 @@ defmodule FoodWheelWeb.ChatsLive do
      |> assign(:message_text, "")
      |> assign(:suggestions, [])
      |> assign(:subscribed_room_ids, MapSet.new())
-     |> assign(:coords, coords_from_user(current_user))
-     |> assign(:suggestion_location, "TP. Hồ Chí Minh")
-     |> assign(:chat_error, nil)
-     |> load_chat_state()}
+|> assign(:coords, coords_from_user(current_user))
+      |> assign(:suggestion_location, "TP. Hồ Chí Minh")
+      |> assign(:chat_error, nil)
+      |> assign(:location_status, :pending)
+      |> load_chat_state()}
   end
 
   @impl true
@@ -124,14 +125,21 @@ defmodule FoodWheelWeb.ChatsLive do
           {:noreply,
            socket
            |> assign(:current_user, updated_user)
-           |> assign(:coords, %{lat: lat, lng: lng})}
+           |> assign(:coords, %{lat: lat, lng: lng})
+           |> assign(:location_status, :ok)}
 
         {:error, _changeset} ->
-          {:noreply, socket}
+          {:noreply, socket |> assign(:location_status, :ok)}
       end
     else
-      {:noreply, assign(socket, :coords, %{lat: lat, lng: lng})}
+      {:noreply, socket |> assign(:coords, %{lat: lat, lng: lng}) |> assign(:location_status, :ok)}
     end
+  end
+
+  @impl true
+  def handle_event("location_error", %{"reason" => reason}, socket) do
+    status = if reason == "permission_denied", do: :denied, else: :error
+    {:noreply, assign(socket, :location_status, status)}
   end
 
   @impl true
@@ -144,6 +152,11 @@ defmodule FoodWheelWeb.ChatsLive do
           <p class="text-xs text-[#747d8c] truncate max-w-[150px]"><%= @current_user && (@current_user.display_name || @current_user.email || @current_user.google_uid) %></p>
           <a href="/auth/sign_out" class="text-xs text-[#FF4757] underline">Đăng xuất</a>
         </div>
+      </div>
+      <div :if={@location_status != :ok} class={location_status_class(@location_status)}>
+        <span :if={@location_status == :pending}>📍 Đang xác định vị trí...</span>
+        <span :if={@location_status == :denied}>📍 Vị trí bị từ chối — gợi ý quán sẽ dùng vị trí mặc định (TP.HCM).</span>
+        <span :if={@location_status == :error}>📍 Không thể xác định vị trí, dùng mặc định (TP.HCM).</span>
       </div>
       <p class="text-sm text-[#747d8c] mb-6">Trò chuyện và chia sẻ quán ăn với người đã kết đôi.</p>
 
@@ -361,4 +374,10 @@ defmodule FoodWheelWeb.ChatsLive do
   end
 
   defp coords_from_user(_), do: %{lat: 10.7769, lng: 106.7009}
+
+  defp location_status_class(:denied),
+    do: "mb-2 px-3 py-2 rounded-xl text-xs font-medium border bg-amber-50 text-amber-700 border-amber-200"
+
+  defp location_status_class(_),
+    do: "mb-2 px-3 py-2 rounded-xl text-xs font-medium border bg-blue-50 text-blue-600 border-blue-200"
 end

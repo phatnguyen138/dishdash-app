@@ -1,12 +1,17 @@
 defmodule FoodWheel.Places do
-  @moduledoc "Goong.io API client for restaurant lookups."
+  @moduledoc "Goong.io API client for restaurant lookups using V2 endpoints."
 
   require Logger
 
-  @autocomplete_endpoint "https://rsapi.goong.io/Place/AutoComplete"
+  # V2 Autocomplete endpoint with distance_meters support
+  @autocomplete_endpoint "https://rsapi.goong.io/v2/place/autocomplete"
   @detail_endpoint "https://rsapi.goong.io/v2/place/detail"
   @max_results 6
-  @default_radius 5
+  # 3 km radius — users don't want to go far for food
+  @default_radius 3
+
+  # Place types that represent food/drink establishments
+  @restaurant_types ~w(restaurant cafe bakery meal_delivery meal_takeaway food)
 
   @type suggestion :: %{
           name: String.t(),
@@ -26,8 +31,10 @@ defmodule FoodWheel.Places do
           {:ok, []} ->
             {:ok, []}
 
-          {:ok, entries} when is_list(entries) ->
-            fetch_details(entries, api_key)
+          {:ok, entries} ->
+            # Filter to only restaurant/food places, then fetch details
+            filtered = filter_restaurant_entries(entries)
+            fetch_details(filtered, api_key)
 
           {:error, reason} ->
             {:error, reason}
@@ -50,12 +57,28 @@ defmodule FoodWheel.Places do
     end
   end
 
+  # Filter autocomplete results to only include restaurant/food types.
+  # Entries with empty types list are kept (Goong sometimes omits types).
+  # Results are already sorted by distance from the origin parameter.
+  defp filter_restaurant_entries(entries) do
+    entries
+    |> Enum.filter(fn entry ->
+      types = Map.get(entry, :types, [])
+      # Keep if types list is empty (Goong sometimes omits) or contains a restaurant type
+      types == [] or Enum.any?(types, &(&1 in @restaurant_types))
+    end)
+    |> Enum.take(@max_results)
+  end
+
   defp autocomplete(food_name, api_key, lat, lng) do
-    query = "quán #{food_name}"
+    # Use Vietnamese food-related keywords for better local results
+    query = build_search_query(food_name)
     location = "#{lat},#{lng}"
+    # origin sorts results by distance and returns distance_meters
+    origin = location
 
     url =
-      "#{@autocomplete_endpoint}?input=#{URI.encode_www_form(query)}&api_key=#{URI.encode_www_form(api_key)}&location=#{URI.encode_www_form(location)}&radius=#{@default_radius}&limit=#{@max_results}"
+      "#{@autocomplete_endpoint}?input=#{URI.encode_www_form(query)}&api_key=#{URI.encode_www_form(api_key)}&location=#{URI.encode_www_form(location)}&radius=#{@default_radius}&origin=#{URI.encode_www_form(origin)}&limit=#{@max_results + 4}"
 
     :get
     |> Finch.build(url)
@@ -63,12 +86,30 @@ defmodule FoodWheel.Places do
     |> handle_autocomplete_response()
   end
 
+  # Build a search query that prioritizes restaurant results for Vietnamese food names.
+  # Uses "nhà hàng" (restaurant) prefix for better Goong results.
+  defp build_search_query(food_name) do
+    # If the food name already contains a restaurant prefix, use as-is
+    food_lower = String.downcase(food_name)
+
+    if String.contains?(food_lower, ~w(nhà hàng quán ăn cửa hàng)) do
+      food_name
+    else
+      "nhà hàng #{food_name}"
+    end
+  end
+
   defp handle_autocomplete_response({:ok, %{status: 200, body: resp_body}}) do
     case Jason.decode(resp_body) do
       {:ok, %{"predictions" => predictions}} when is_list(predictions) ->
         entries =
           Enum.map(predictions, fn pred ->
-            %{place_id: pred["place_id"], description: pred["description"]}
+            %{
+              place_id: pred["place_id"],
+              description: pred["description"],
+              types: pred["types"] || [],
+              distance_meters: pred["distance_meters"]
+            }
           end)
 
         {:ok, entries}

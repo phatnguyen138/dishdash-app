@@ -8,9 +8,10 @@ defmodule FoodWheelWeb.WheelLive do
   alias FoodWheel.Wheel
 
   @impl true
-  def mount(_params, session, socket) do
+  def mount(params, session, socket) do
     selected_cuisine = "Vietnamese"
     current_user = current_user_from_session(session)
+    anonymous_mode = is_nil(current_user)
 
     {:ok,
      socket
@@ -26,13 +27,15 @@ defmodule FoodWheelWeb.WheelLive do
      |> assign(:rotation, 0)
      |> assign(:last_extra_degrees, nil)
      |> assign(:current_user, current_user)
+     |> assign(:anonymous_mode, anonymous_mode)
      |> assign(:coords, coords_from_user(current_user))
      |> assign(:nearby_users, [])
      |> assign(:restaurants, [])
      |> assign(:ai_loading, false)
      |> assign(:pending_result, nil)
      |> assign(:spin_token, 0)
-     |> assign(:spin_error, nil)}
+     |> assign(:spin_error, nil)
+     |> assign(:location_status, :pending)}
   end
 
   @impl true
@@ -91,7 +94,7 @@ defmodule FoodWheelWeb.WheelLive do
               {current_user, [], "Không thể cập nhật trạng thái món ăn của bạn."}
           end
         else
-          {nil, [], "Chưa có current_user trong session; đang chạy chế độ demo."}
+          {nil, [], nil}
         end
 
       new_spin_count = socket.assigns.spin_count + 1
@@ -129,14 +132,21 @@ defmodule FoodWheelWeb.WheelLive do
           {:noreply,
            socket
            |> assign(:current_user, updated_user)
-           |> assign(:coords, %{lat: lat, lng: lng})}
+           |> assign(:coords, %{lat: lat, lng: lng})
+           |> assign(:location_status, :ok)}
 
         {:error, _changeset} ->
-          {:noreply, socket}
+          {:noreply, socket |> assign(:location_status, :ok)}
       end
     else
-      {:noreply, assign(socket, :coords, %{lat: lat, lng: lng})}
+      {:noreply, socket |> assign(:coords, %{lat: lat, lng: lng}) |> assign(:location_status, :ok)}
     end
+  end
+
+  @impl true
+  def handle_event("location_error", %{"reason" => reason}, socket) do
+    status = if reason == "permission_denied", do: :denied, else: :error
+    {:noreply, assign(socket, :location_status, status)}
   end
 
   @impl true
@@ -223,10 +233,22 @@ defmodule FoodWheelWeb.WheelLive do
             <h1 class="text-2xl font-black">Hôm Nay Ăn Gì?</h1>
             <p class="text-sm text-[#747d8c]">Chọn nhóm món và quay vòng để chốt kèo.</p>
           </div>
-          <div class="text-right">
-            <p class="text-xs text-[#747d8c] truncate max-w-[150px]"><%= @current_user && (@current_user.display_name || @current_user.email || @current_user.google_uid) %></p>
+          <div :if={@current_user} class="text-right">
+            <p class="text-xs text-[#747d8c] truncate max-w-[150px]"><%= @current_user.display_name || @current_user.email || @current_user.google_uid %></p>
             <a href="/auth/sign_out" class="text-xs text-[#FF4757] underline">Đăng xuất</a>
           </div>
+          <div :if={@anonymous_mode} class="text-right">
+            <a href="/login" class="text-xs font-bold text-[#FF4757] underline">Đăng nhập</a>
+            <p class="text-xs text-[#747d8c]">Để kết đôi & nhắn tin</p>
+          </div>
+        </div>
+        <div :if={@location_status != :ok} class={location_status_class(@location_status)}>
+          <span :if={@location_status == :pending}>📍 Đang xác định vị trí của bạn...</span>
+          <span :if={@location_status == :denied}>📍 Vị trí bị từ chối — gợi ý quán sẽ dùng vị trí mặc định (TP.HCM). Hãy cho phép truy cập vị trí trong trình duyệt.</span>
+          <span :if={@location_status == :error}>📍 Không thể xác định vị trí, dùng mặc định (TP.HCM).</span>
+        </div>
+        <div :if={@location_status == :ok} class="mt-2 px-3 py-1.5 rounded-xl text-xs font-medium bg-green-50 text-green-600 border border-green-200">
+          📍 Vị trí đã xác định — gợi ý quán gần bạn (bán kính 3km)
         </div>
       </header>
 
@@ -305,13 +327,10 @@ defmodule FoodWheelWeb.WheelLive do
 
           <h3 class="text-2xl font-bold text-[#FF4757] text-center">Chốt món: <%= @winner.name %></h3>
           <p class="text-sm text-[#747d8c] mt-1 text-center">Quán ngon & bạn cùng ăn gần đây</p>
-          <p class="text-xs text-[#747d8c] mt-1 text-center">
-            extra=<%= @last_extra_degrees %>, idx=<%= FoodWheel.Wheel.winning_index(@last_extra_degrees || 0) %>
-          </p>
 
           <p :if={@spin_error} class="text-xs text-amber-600 mt-3"><%= @spin_error %></p>
 
-          <div class="mt-5">
+          <div :if={@current_user} class="mt-5">
             <h4 class="font-bold text-sm mb-2">Người gần bạn cùng gu (<%= length(@nearby_users) %>)</h4>
             <ul class="space-y-1 text-sm text-[#747d8c]">
               <li :for={u <- @nearby_users}>
@@ -319,6 +338,12 @@ defmodule FoodWheelWeb.WheelLive do
                 - <%= u.last_food || "(chưa có món)" %>
               </li>
             </ul>
+          </div>
+
+          <div :if={@anonymous_mode} class="mt-5 bg-[#FFF5F5] rounded-xl p-4 text-center">
+            <p class="text-sm font-semibold text-[#2f3542]">Muốn tìm bạn ăn cùng?</p>
+            <p class="text-xs text-[#747d8c] mt-1">Đăng nhập để kết đôi với người cùng gu ăn uống.</p>
+            <a href="/login" class="inline-block mt-3 bg-[#FF4757] text-white font-bold text-sm px-6 py-2 rounded-xl">Đăng nhập ngay</a>
           </div>
 
           <div class="mt-5">
@@ -354,9 +379,12 @@ defmodule FoodWheelWeb.WheelLive do
       <nav class="fixed bottom-0 left-0 right-0 bg-white border-t border-[#ececec] z-30">
         <div class="max-w-md mx-auto grid grid-cols-4">
           <a href="/" class={tab_class(@active_tab == :wheel)}>Vòng quay</a>
-          <a href="/matches" class={tab_class(@active_tab == :matches)}>Kết đôi</a>
-          <a href="/chats" class={tab_class(@active_tab == :chats)}>Tin nhắn</a>
-          <a href="/journal" class={tab_class(@active_tab == :journal)}>Nhật ký</a>
+          <a :if={@current_user} href="/matches" class={tab_class(@active_tab == :matches)}>Kết đôi</a>
+          <a :if={@anonymous_mode} href="/login" class={tab_class(false)}>Kết đôi 🔒</a>
+          <a :if={@current_user} href="/chats" class={tab_class(@active_tab == :chats)}>Tin nhắn</a>
+          <a :if={@anonymous_mode} href="/login" class={tab_class(false)}>Tin nhắn 🔒</a>
+          <a :if={@current_user} href="/journal" class={tab_class(@active_tab == :journal)}>Nhật ký</a>
+          <a :if={@anonymous_mode} href="/login" class={tab_class(false)}>Nhật ký 🔒</a>
         </div>
       </nav>
 
@@ -385,4 +413,10 @@ defmodule FoodWheelWeb.WheelLive do
 
   defp tab_class(false),
     do: "text-center py-3 text-xs font-bold text-[#747d8c]"
+
+  defp location_status_class(:denied),
+    do: "mt-2 px-3 py-2 rounded-xl text-xs font-medium border bg-amber-50 text-amber-700 border-amber-200"
+
+  defp location_status_class(_),
+    do: "mt-2 px-3 py-2 rounded-xl text-xs font-medium border bg-blue-50 text-blue-600 border-blue-200"
 end

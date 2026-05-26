@@ -7,7 +7,13 @@ defmodule FoodWheel.AI.GeminiClient do
   @default_model "gemini-2.5-flash"
   @max_items 6
 
-  @type suggestion :: %{name: String.t(), url: String.t() | nil, address: String.t() | nil}
+  @type suggestion :: %{
+          name: String.t(),
+          url: String.t() | nil,
+          address: String.t() | nil,
+          place_id: String.t() | nil,
+          reason: String.t()
+        }
 
   @spec restaurants_for_food(String.t(), float(), float()) ::
           {:ok, [suggestion()]} | {:error, term()}
@@ -45,6 +51,107 @@ defmodule FoodWheel.AI.GeminiClient do
       {:ok, suggestions}
     end
   end
+
+  @spec rerank_restaurants([map()], String.t(), String.t()) ::
+          {:ok, [suggestion()]} | {:error, term()}
+  def rerank_restaurants(restaurants, my_food, other_food) do
+    restaurant_lines =
+      restaurants
+      |> Enum.with_index(1)
+      |> Enum.map(fn {r, i} ->
+        line = "#{i}. #{r[:name]}"
+        line = if r[:address], do: "#{line} — #{r[:address]}", else: line
+        line
+      end)
+      |> Enum.join("\n")
+
+    prompt =
+      """
+      Dưới đây là #{length(restaurants)} quán ăn gần bạn:
+
+      #{restaurant_lines}
+
+      Hai người muốn ăn "#{my_food}" và "#{other_food}".
+      Hãy chọn những quán phù hợp nhất cho cả hai người, sắp xếp theo mức độ phù hợp giảm dần.
+
+      Trả về JSON theo định dạng:
+      {"restaurants": [{"name": "tên quán", "reason": "giải thích ngắn gọn bằng tiếng Việt tại sao quán này phù hợp"}]}
+
+      KHÔNG cần cung cấp link hay URL. Chỉ cần tên quán và lý do.
+      """
+
+    with {:ok, body} <- call_generate_content(prompt),
+         {:ok, ranked} <- parse_rerank_response(body, restaurants) do
+      {:ok, ranked}
+    end
+  end
+
+  defp parse_rerank_response(body, input_restaurants) do
+    name_to_input =
+      input_restaurants
+      |> Enum.map(fn r -> {String.downcase(r[:name] || ""), r} end)
+      |> Map.new()
+
+    text = extract_candidate_text(body)
+
+    items =
+      case decode_json_text_or_empty(text) do
+        %{"restaurants" => restaurants} when is_list(restaurants) ->
+          restaurants
+
+        decoded when is_map(decoded) ->
+          case Map.get(decoded, "restaurants") do
+            list when is_list(list) -> list
+            _ -> []
+          end
+
+        _ ->
+          parse_rerank_plain_text(text)
+      end
+
+    ranked =
+      items
+      |> Enum.map(fn item ->
+        name = clean_name(Map.get(item, "name"))
+        reason = Map.get(item, "reason") || ""
+        input = Map.get(name_to_input, String.downcase(name), %{})
+
+        %{
+          name: name,
+          url: Map.get(input, :url),
+          address: Map.get(input, :address) || Map.get(input, :address),
+          place_id: Map.get(input, :place_id),
+          reason: to_string(reason)
+        }
+      end)
+      |> Enum.filter(fn r -> r.name != "" end)
+
+    {:ok, ranked}
+  end
+
+  defp parse_rerank_plain_text(text) when is_binary(text) do
+    text
+    |> String.split("\n")
+    |> Enum.map(&String.trim/1)
+    |> Enum.reject(&(&1 == ""))
+    |> Enum.map(fn line ->
+      case String.split(line, " - ", parts: 2) do
+        [name, reason] ->
+          %{
+            "name" => String.replace(name, ~r/^[-*\d\.\)\s]+/, "") |> String.trim(),
+            "reason" => reason
+          }
+
+        [name] ->
+          %{
+            "name" => String.replace(name, ~r/^[-*\d\.\)\s]+/, "") |> String.trim(),
+            "reason" => ""
+          }
+      end
+    end)
+  end
+
+  defp parse_rerank_plain_text(_), do: []
 
   defp call_generate_content(prompt) do
     api_key = api_key()

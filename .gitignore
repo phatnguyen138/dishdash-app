@@ -42,3 +42,18 @@ node_modules/
 
 # Old MVP
 legacy_react_mvp
+
+# Sisyphus agent artifacts
+.sisyphus/
+
+# Phoenix compiled assets (rebuild on deploy)
+/priv/static/assets/app.js
+/priv/static/assets/app.css
+
+# One-off planning docs
+CURRENT_IMPLEMENTATION.md
+IMPROVE_PLAN.md
+UAT_*.md
+OPERATIONS_READINESS.md
+MVP_TO_PHOENIX_MIGRATION.md
+SEPARATION_MANIFEST.md

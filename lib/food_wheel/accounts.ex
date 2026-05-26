@@ -58,6 +58,13 @@ defmodule FoodWheel.Accounts do
     |> Repo.update()
   end
 
+  @spec update_location(User.t(), map()) :: {:ok, User.t()} | {:error, Ecto.Changeset.t()}
+  def update_location(%User{} = user, %{lat: lat, lng: lng}) do
+    user
+    |> User.changeset(%{lat: lat, lng: lng})
+    |> Repo.update()
+  end
+
   defp normalize_google_attrs(attrs) when is_map(attrs) do
     if Map.has_key?(attrs, :uid) or Map.has_key?(attrs, "uid") do
       attrs

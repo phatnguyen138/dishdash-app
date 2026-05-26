@@ -7,14 +7,14 @@ help: ## Show this help
 deps: ## Install Elixir dependencies
 	mix deps.get
 
-assets.setup: deps ## Install esbuild (called automatically)
-	mix esbuild.install
+assets.setup: deps ## Install npm deps for esbuild
+	cd assets && npm install
 
 assets: assets.setup ## Build static assets (JS/CSS)
-	mix esbuild default
+	ESBUILD_PATH="./assets/node_modules/.bin/esbuild" mix esbuild default
 
 assets.deploy: assets.setup ## Build assets for production
-	MIX_ENV=prod mix esbuild default --minify
+	ESBUILD_PATH="./assets/node_modules/.bin/esbuild" MIX_ENV=prod mix esbuild default --minify
 
 setup: deps assets ## Setup project (deps + assets + database)
 	set -a && source .env && set +a && mix ecto.setup

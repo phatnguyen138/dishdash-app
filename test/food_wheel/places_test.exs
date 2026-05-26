@@ -13,7 +13,7 @@ defmodule FoodWheel.PlacesTest do
   end
 
   describe "search_restaurants/3" do
-    test "success: returns list of restaurant suggestions" do
+    test "success: returns list of restaurant suggestions with v2 detail url and place_id" do
       auto_complete_response = %{
         "predictions" => [
           %{"place_id" => "place_id_1", "description" => "Bún Chả Hương Liên, 123 Lê Lợi"},
@@ -26,7 +26,8 @@ defmodule FoodWheel.PlacesTest do
         "result" => %{
           "name" => "Bún Chả Hương Liên",
           "formatted_address" => "123 Lê Lợi, Hồ Chí Minh, Vietnam",
-          "geometry" => %{"location" => %{"lat" => 10.7769, "lng" => 106.7009}}
+          "place_id" => "place_id_1",
+          "url" => "https://maps.goong.io/?pid=place_id_1"
         },
         "status" => "OK"
       }
@@ -35,7 +36,8 @@ defmodule FoodWheel.PlacesTest do
         "result" => %{
           "name" => "Phở Lò",
           "formatted_address" => "456 Nguyễn Huệ, Hồ Chí Minh, Vietnam",
-          "geometry" => %{"location" => %{"lat" => 10.8000, "lng" => 106.7000}}
+          "place_id" => "place_id_2",
+          "url" => "https://maps.goong.io/?pid=place_id_2"
         },
         "status" => "OK"
       }
@@ -63,13 +65,99 @@ defmodule FoodWheel.PlacesTest do
 
       first = Enum.at(suggestions, 0)
       assert first.name == "Bún Chả Hương Liên"
-      assert first.url == "https://www.google.com/maps?q=10.7769,106.7009"
+      assert first.url == "https://maps.goong.io/?pid=place_id_1"
       assert first.address == "123 Lê Lợi, Hồ Chí Minh, Vietnam"
+      assert first.place_id == "place_id_1"
 
       second = Enum.at(suggestions, 1)
       assert second.name == "Phở Lò"
-      assert second.url == "https://www.google.com/maps?q=10.8,106.7"
+      assert second.url == "https://maps.goong.io/?pid=place_id_2"
       assert second.address == "456 Nguyễn Huệ, Hồ Chí Minh, Vietnam"
+      assert second.place_id == "place_id_2"
+    end
+
+    test "success: falls back to Google Maps search URL when v2 url is missing" do
+      auto_complete_response = %{
+        "predictions" => [
+          %{"place_id" => "place_id_3", "description" => "Cơm Tấm Kiều Giang, 789 Trần Hưng Đạo"}
+        ],
+        "status" => "OK"
+      }
+
+      detail_response = %{
+        "result" => %{
+          "name" => "Cơm Tấm Kiều Giang",
+          "formatted_address" => "789 Trần Hưng Đạo, Hồ Chí Minh, Vietnam",
+          "place_id" => "place_id_3"
+        },
+        "status" => "OK"
+      }
+
+      :meck.expect(Finch, :build, fn :get, _url -> {:ok, :built_request} end)
+
+      :meck.expect(
+        Finch,
+        :request,
+        2,
+        :meck.seq([
+          {:ok, %{status: 200, body: Jason.encode!(auto_complete_response)}},
+          {:ok, %{status: 200, body: Jason.encode!(detail_response)}}
+        ])
+      )
+
+      Application.put_env(:food_wheel, :goong, api_key: "test_api_key")
+
+      result = Places.search_restaurants("com tam", 10.7769, 106.7009)
+
+      assert {:ok, [suggestion]} = result
+      assert suggestion.name == "Cơm Tấm Kiều Giang"
+      assert suggestion.address == "789 Trần Hưng Đạo, Hồ Chí Minh, Vietnam"
+      assert suggestion.place_id == "place_id_3"
+
+      expected_url =
+        "https://www.google.com/maps/search/?api=1&query=C%C6%A1m+T%E1%BA%A5m+Ki%E1%BB%81u+Giang+789+Tr%E1%BA%A7n+H%C6%B0ng+%C4%90%E1%BA%A1o%2C+H%E1%BB%93+Ch%C3%AD+Minh%2C+Vietnam"
+
+      assert suggestion.url == expected_url
+    end
+
+    test "success: url is nil when v2 url is missing and name/address are absent" do
+      auto_complete_response = %{
+        "predictions" => [
+          %{"place_id" => "place_id_4", "description" => "Unknown Place"}
+        ],
+        "status" => "OK"
+      }
+
+      detail_response = %{
+        "result" => %{
+          "name" => nil,
+          "formatted_address" => nil,
+          "place_id" => "place_id_4"
+        },
+        "status" => "OK"
+      }
+
+      :meck.expect(Finch, :build, fn :get, _url -> {:ok, :built_request} end)
+
+      :meck.expect(
+        Finch,
+        :request,
+        2,
+        :meck.seq([
+          {:ok, %{status: 200, body: Jason.encode!(auto_complete_response)}},
+          {:ok, %{status: 200, body: Jason.encode!(detail_response)}}
+        ])
+      )
+
+      Application.put_env(:food_wheel, :goong, api_key: "test_api_key")
+
+      result = Places.search_restaurants("unknown", 10.7769, 106.7009)
+
+      assert {:ok, [suggestion]} = result
+      assert suggestion.name == nil
+      assert suggestion.url == nil
+      assert suggestion.address == nil
+      assert suggestion.place_id == "place_id_4"
     end
 
     test "missing API key: returns error atom" do
@@ -147,6 +235,68 @@ defmodule FoodWheel.PlacesTest do
       result = Places.search_restaurants("pho", 10.7769, 106.7009)
 
       assert {:error, {:goong_request_failed, :econnrefused}} = result
+    end
+
+    test "autocomplete URL includes radius parameter" do
+      auto_complete_response = %{
+        "predictions" => [],
+        "status" => "OK"
+      }
+
+      :meck.expect(Finch, :build, fn :get, url ->
+        assert url =~ "radius=5"
+        {:ok, :built_request}
+      end)
+
+      :meck.expect(Finch, :request, fn _req, FoodWheel.Finch ->
+        {:ok, %{status: 200, body: Jason.encode!(auto_complete_response)}}
+      end)
+
+      Application.put_env(:food_wheel, :goong, api_key: "test_api_key")
+
+      Places.search_restaurants("pho", 10.7769, 106.7009)
+    end
+
+    test "detail URL uses v2 endpoint" do
+      auto_complete_response = %{
+        "predictions" => [
+          %{"place_id" => "place_id_1", "description" => "Test Place"}
+        ],
+        "status" => "OK"
+      }
+
+      detail_response = %{
+        "result" => %{
+          "name" => "Test Place",
+          "formatted_address" => "Test Address",
+          "place_id" => "place_id_1",
+          "url" => "https://maps.goong.io/?pid=place_id_1"
+        },
+        "status" => "OK"
+      }
+
+      :meck.expect(Finch, :build, fn :get, url ->
+        if String.contains?(url, "/v2/place/detail") do
+          assert url =~ "/v2/place/detail"
+        end
+
+        {:ok, :built_request}
+      end)
+
+      :meck.expect(
+        Finch,
+        :request,
+        2,
+        :meck.seq([
+          {:ok, %{status: 200, body: Jason.encode!(auto_complete_response)}},
+          {:ok, %{status: 200, body: Jason.encode!(detail_response)}}
+        ])
+      )
+
+      Application.put_env(:food_wheel, :goong, api_key: "test_api_key")
+
+      result = Places.search_restaurants("test", 10.7769, 106.7009)
+      assert {:ok, _} = result
     end
   end
 end

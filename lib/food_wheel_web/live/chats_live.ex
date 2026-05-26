@@ -22,7 +22,7 @@ defmodule FoodWheelWeb.ChatsLive do
      |> assign(:message_text, "")
      |> assign(:suggestions, [])
      |> assign(:subscribed_room_ids, MapSet.new())
-     |> assign(:coords, %{lat: 10.7769, lng: 106.7009})
+     |> assign(:coords, coords_from_user(current_user))
      |> assign(:suggestion_location, "TP. Hồ Chí Minh")
      |> assign(:chat_error, nil)
      |> load_chat_state()}
@@ -115,9 +115,29 @@ defmodule FoodWheelWeb.ChatsLive do
   end
 
   @impl true
+  def handle_event("update_location", %{"lat" => lat, "lng" => lng}, socket) do
+    current_user = socket.assigns.current_user
+
+    if current_user do
+      case Accounts.update_location(current_user, %{lat: lat, lng: lng}) do
+        {:ok, updated_user} ->
+          {:noreply,
+           socket
+           |> assign(:current_user, updated_user)
+           |> assign(:coords, %{lat: lat, lng: lng})}
+
+        {:error, _changeset} ->
+          {:noreply, socket}
+      end
+    else
+      {:noreply, assign(socket, :coords, %{lat: lat, lng: lng})}
+    end
+  end
+
+  @impl true
   def render(assigns) do
     ~H"""
-    <div class="min-h-screen bg-[#F1F2F6] text-[#2f3542] p-6 pb-24">
+    <div id="chats-page" phx-hook="Geolocation" class="min-h-screen bg-[#F1F2F6] text-[#2f3542] p-6 pb-24">
       <div class="flex items-start justify-between gap-3 mb-2">
         <h1 class="text-2xl font-black">Tin nhắn</h1>
         <div class="text-right">
@@ -214,6 +234,7 @@ defmodule FoodWheelWeb.ChatsLive do
               <div class="min-w-0">
                 <p class="text-sm font-semibold truncate"><%= s.name %></p>
                 <p :if={s.address} class="text-xs text-[#747d8c] truncate"><%= s.address %></p>
+                <p :if={s.reason} class="text-xs text-[#747d8c] mt-1 italic"><%= s.reason %></p>
               </div>
               <button
                 phx-click="send_map"
@@ -329,4 +350,15 @@ defmodule FoodWheelWeb.ChatsLive do
       true -> nil
     end
   end
+
+  defp coords_from_user(nil), do: %{lat: 10.7769, lng: 106.7009}
+
+  defp coords_from_user(%{lat: lat, lng: lng}) when not is_nil(lat) and not is_nil(lng) do
+    %{
+      lat: if(is_struct(lat, Decimal), do: Decimal.to_float(lat), else: lat),
+      lng: if(is_struct(lng, Decimal), do: Decimal.to_float(lng), else: lng)
+    }
+  end
+
+  defp coords_from_user(_), do: %{lat: 10.7769, lng: 106.7009}
 end

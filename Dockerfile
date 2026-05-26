@@ -26,7 +26,7 @@ RUN mix deps.compile
 
 COPY . .
 
-RUN if [ -d assets ]; then mix assets.deploy; fi
+RUN if [ -d assets ]; then cd assets && npm install && cd .. && ESBUILD_PATH="./assets/node_modules/.bin/esbuild" mix assets.deploy; fi
 RUN mix compile
 RUN mix release
 

@@ -4,10 +4,16 @@ defmodule FoodWheel.Places do
   require Logger
 
   @autocomplete_endpoint "https://rsapi.goong.io/Place/AutoComplete"
-  @detail_endpoint "https://rsapi.goong.io/Place/Detail"
+  @detail_endpoint "https://rsapi.goong.io/v2/place/detail"
   @max_results 6
+  @default_radius 5
 
-  @type suggestion :: %{name: String.t(), url: String.t() | nil, address: String.t() | nil}
+  @type suggestion :: %{
+          name: String.t(),
+          url: String.t() | nil,
+          address: String.t() | nil,
+          place_id: String.t() | nil
+        }
 
   @spec search_restaurants(String.t(), float(), float()) ::
           {:ok, [suggestion()]} | {:error, term()}
@@ -20,8 +26,8 @@ defmodule FoodWheel.Places do
           {:ok, []} ->
             {:ok, []}
 
-          {:ok, place_ids} when is_list(place_ids) ->
-            fetch_details(place_ids, api_key)
+          {:ok, entries} when is_list(entries) ->
+            fetch_details(entries, api_key)
 
           {:error, reason} ->
             {:error, reason}
@@ -49,7 +55,7 @@ defmodule FoodWheel.Places do
     location = "#{lat},#{lng}"
 
     url =
-      "#{@autocomplete_endpoint}?input=#{URI.encode_www_form(query)}&api_key=#{URI.encode_www_form(api_key)}&location=#{URI.encode_www_form(location)}&limit=#{@max_results}"
+      "#{@autocomplete_endpoint}?input=#{URI.encode_www_form(query)}&api_key=#{URI.encode_www_form(api_key)}&location=#{URI.encode_www_form(location)}&radius=#{@default_radius}&limit=#{@max_results}"
 
     :get
     |> Finch.build(url)
@@ -60,8 +66,12 @@ defmodule FoodWheel.Places do
   defp handle_autocomplete_response({:ok, %{status: 200, body: resp_body}}) do
     case Jason.decode(resp_body) do
       {:ok, %{"predictions" => predictions}} when is_list(predictions) ->
-        place_ids = Enum.map(predictions, & &1["place_id"])
-        {:ok, place_ids}
+        entries =
+          Enum.map(predictions, fn pred ->
+            %{place_id: pred["place_id"], description: pred["description"]}
+          end)
+
+        {:ok, entries}
 
       {:ok, _} ->
         {:ok, []}
@@ -79,11 +89,11 @@ defmodule FoodWheel.Places do
     {:error, {:goong_request_failed, reason}}
   end
 
-  defp fetch_details(place_ids, api_key) do
+  defp fetch_details(entries, api_key) do
     suggestions =
-      place_ids
+      entries
       |> Task.async_stream(
-        fn place_id ->
+        fn %{place_id: place_id} ->
           fetch_detail(place_id, api_key)
         end,
         max_concurrency: 3,
@@ -121,7 +131,7 @@ defmodule FoodWheel.Places do
         {:ok, parse_detail(result)}
 
       {:ok, _} ->
-        {:ok, %{name: nil, url: nil, address: nil}}
+        {:ok, %{name: nil, url: nil, address: nil, place_id: nil}}
 
       {:error, reason} ->
         {:error, {:invalid_goong_json, reason}}
@@ -139,21 +149,25 @@ defmodule FoodWheel.Places do
   defp parse_detail(result) do
     name = result["name"]
     address = result["formatted_address"]
-
-    lat = get_in(result, ["geometry", "location", "lat"])
-    lng = get_in(result, ["geometry", "location", "lng"])
+    place_id = result["place_id"]
 
     url =
-      if is_number(lat) and is_number(lng) do
-        "https://www.google.com/maps?q=#{lat},#{lng}"
-      else
-        nil
+      cond do
+        is_binary(result["url"]) and result["url"] != "" ->
+          result["url"]
+
+        is_binary(name) and is_binary(address) and name != "" and address != "" ->
+          "https://www.google.com/maps/search/?api=1&query=#{URI.encode_www_form("#{name} #{address}")}"
+
+        true ->
+          nil
       end
 
     %{
       name: name,
       url: url,
-      address: address
+      address: address,
+      place_id: place_id
     }
   end
 

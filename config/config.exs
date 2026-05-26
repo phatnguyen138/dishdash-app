@@ -26,7 +26,6 @@ config :ueberauth, Ueberauth,
   providers: [google: {Ueberauth.Strategy.Google, [default_scope: "email profile"]}]
 
 config :esbuild,
-  version: "0.17.11",
   default: [
     args:
       ~w(js/app.js --bundle --target=es2017 --outdir=../priv/static/assets --external:/fonts/* --external:/images/*),

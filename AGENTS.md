@@ -79,10 +79,10 @@ Then remove in this order:
 4. `legacy_react_mvp` node deps manifests (`package.json`, `package-lock.json`)
 5. `legacy_react_mvp` Firebase artifacts (`firebase-applet-config.json`, `firebase-blueprint.json`, `firestore.rules`)
 
-## Workdir switch recommendation
+## Related docs
 
-Preferred approach:
-
-- Keep Phoenix as the root project tree (`lib/`, `priv/`, `config/`).
-- Keep current repo as migration branch until parity checklist is done.
-- Switch active workdir only after Phoenix app is bootable with DB + routes.
+- `docs/MVP_TO_PHOENIX_MIGRATION.md` — conversion blueprint
+- `docs/OPERATIONS_READINESS.md` — deployment runbook
+- `docs/UAT_CHECKLIST.md` — manual UAT checklist (last unchecked item)
+- `docs/UAT_EXECUTION_LOG.md` — UAT execution log template
+- `docs/UAT_SMOKE_RESULTS.md` — automated smoke test results

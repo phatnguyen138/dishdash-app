@@ -50,10 +50,7 @@ legacy_react_mvp
 /priv/static/assets/app.js
 /priv/static/assets/app.css
 
-# One-off planning docs
-CURRENT_IMPLEMENTATION.md
-IMPROVE_PLAN.md
-UAT_*.md
-OPERATIONS_READINESS.md
-MVP_TO_PHOENIX_MIGRATION.md
-SEPARATION_MANIFEST.md
+# One-off planning docs (root level only — docs/ is tracked)
+/CURRENT_IMPLEMENTATION.md
+/IMPROVE_PLAN.md
+/SEPARATION_MANIFEST.md

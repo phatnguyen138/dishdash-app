@@ -1,80 +1,79 @@
-# Food Wheel (Phoenix Root)
+# Food Wheel
 
-Phoenix source is now the primary project at repository root.
+Social food-matching app — spin a cuisine wheel, find nearby restaurants and people, chat, and journal your dining experiences.
 
-## Docker (Deployment only)
+Built with **Phoenix LiveView** + **Elixir** + **Postgres**.
 
-This repository now includes a deployment-focused Docker layout:
-
-- `Dockerfile` (multi-stage: `build`, `runtime`)
-- `docker-compose.yml` (deployment-oriented runtime)
-- `docker-compose.prod.yml` (production runtime with healthcheck)
-- `.dockerignore`
-- `docker/entrypoint-prod.sh`
-- `.env.example`
+## Quick Start
 
 ### Local development (no Docker)
 
-Use native `mix` workflow for faster iteration:
+```bash
+mix deps.get
+cd assets && npm install && cd ..
+mix ecto.setup
+mix phx.server
+```
 
-1. Install deps:
-   - `mix deps.get`
-2. Setup database:
-   - `mix ecto.setup`
-3. Run app:
-   - `mix phx.server`
+### Production (Docker)
 
-### Production-style run
+```bash
+cp .env.example .env   # fill in secrets
+docker compose up --build -d
+```
 
-1. Prepare `.env` with production values.
-2. Build and run runtime image:
-   - `docker compose up --build -d`
-3. Optional migration at boot:
-   - set `RUN_MIGRATIONS=true` in `.env`
+Set `RUN_MIGRATIONS=true` in `.env` to auto-run migrations at boot.
 
-Alternative production compose file:
+For production with healthchecks:
 
-- `docker compose -f docker-compose.prod.yml up --build -d`
+```bash
+docker compose -f docker-compose.prod.yml up --build -d
+```
 
-## Important prerequisite
+## Environment Variables
 
-The repository currently needs core Phoenix project files (notably `mix.exs` and `mix.lock`) restored/added at root to make Docker builds fully runnable. Docker scaffolding is ready, but compile/release steps depend on those files.
+| Variable | Required | Purpose |
+|----------|----------|---------|
+| `DATABASE_URL` | Yes | Postgres connection string |
+| `SECRET_KEY_BASE` | Yes | Phoenix session secret |
+| `GOOGLE_CLIENT_ID` | Yes | Google OAuth |
+| `GOOGLE_CLIENT_SECRET` | Yes | Google OAuth |
+| `GEMINI_API_KEY` | Yes | AI restaurant suggestions |
+| `GOONG_API_KEY` | Yes | Goong Places API |
+| `GEMINI_MODEL` | No | Defaults to `gemini-2.5-flash` |
+| `POOL_SIZE` | No | DB pool size (default: 10) |
+| `PORT` | No | HTTP port (default: 4000) |
+| `PHX_HOST` | No | External host (default: example.com) |
 
-## Professional deployment notes
+See `config/runtime.example.exs` for the full template.
 
-- Use `.env` as compose input only; in production inject secrets from your platform secret manager.
+## Project Layout
+
+```
+lib/food_wheel/          # Business logic (contexts)
+lib/food_wheel_web/      # LiveViews, components, router
+priv/repo/migrations/    # Ecto migrations
+config/                  # App config
+assets/                  # JS/CSS source (esbuild)
+docs/                    # Reference docs and snippets
+legacy_react_mvp/        # Archived React MVP (do not delete until UAT complete)
+```
+
+## Documentation
+
+| File | Purpose |
+|------|---------|
+| `AGENTS.md` | Migration parity checklist and removal policy |
+| `docs/MVP_TO_PHOENIX_MIGRATION.md` | React → Phoenix conversion blueprint |
+| `docs/OPERATIONS_READINESS.md` | Deployment runbook and smoke checks |
+| `docs/UAT_CHECKLIST.md` | Manual UAT checklist |
+| `docs/UAT_EXECUTION_LOG.md` | UAT execution log template |
+| `docs/UAT_SMOKE_RESULTS.md` | Automated smoke test results |
+| `docs/router_auth.snippet.ex` | Auth router snippet |
+| `docs/router_live_routes.snippet.ex` | LiveView routes snippet |
+
+## Deployment Notes
+
+- Use `.env` for compose input only; inject secrets from a platform secret manager in production.
 - Pin image tags in deployment pipelines (avoid `latest`).
-- Prefer running migrations as a separate release task/job during deploy, then start app containers.
-
-## Project layout
-
-- Active app source:
-  - `lib/`
-  - `priv/`
-  - `config/`
-- Legacy React MVP archive:
-  - `legacy_react_mvp/`
-
-## Migration documents
-
-- `AGENTS.md` - parity guard and removal policy
-- `MVP_TO_PHOENIX_MIGRATION.md` - conversion blueprint
-- `SEPARATION_MANIFEST.md` - file separation verification
-
-## Google auth + LiveView routes
-
-Use these snippets when wiring your Phoenix app router:
-
-- `docs/router_auth.snippet.ex`
-- `docs/router_live_routes.snippet.ex`
-
-## Runtime config template
-
-- `config/runtime.example.exs`
-
-Copy/merge into your real `config/runtime.exs` and set:
-
-- `DATABASE_URL`
-- `GOOGLE_CLIENT_ID`
-- `GOOGLE_CLIENT_SECRET`
-- `GEMINI_API_KEY`
+- Prefer running migrations as a separate release task during deploy.

@@ -48,8 +48,8 @@ This file is the source-of-truth checklist to prevent feature loss while migrati
 - [x] Server-side AI boundary created (`FoodWheel.AI`).
 - [x] Gemini client implemented server-side in root Phoenix source.
 - [x] Parse and normalize suggestions from Gemini responses.
-- [x] Wheel restaurant suggestions parity.
-- [x] Chat suggestion parity.
+- [x] Wheel restaurant suggestions parity (via Goong.io Places API).
+- [x] Chat suggestion parity (via Goong.io + Gemini reranking).
 
 ### 7) Visual & UX parity
 - [x] Bottom tab navigation parity (Wheel/Matches/Chats/Journal).
@@ -58,7 +58,7 @@ This file is the source-of-truth checklist to prevent feature loss while migrati
 - [x] Mobile-first layouts match MVP behavior.
 
 ### 8) Operational readiness
-- [x] Runtime secrets configured (`DATABASE_URL`, Google OAuth, `GEMINI_API_KEY`).
+- [x] Runtime secrets configured (`DATABASE_URL`, `SECRET_KEY_BASE`, Google OAuth, `GEMINI_API_KEY`, `GOONG_API_KEY`).
 - [x] Migrations applied successfully.
 - [x] Elixir diagnostics/build/test pass in Phoenix project.
 - [ ] Manual UAT against MVP checklist complete.
@@ -78,6 +78,7 @@ Then remove in this order:
 3. `legacy_react_mvp` build/config files (`vite.config.ts`, `tsconfig.json`)
 4. `legacy_react_mvp` node deps manifests (`package.json`, `package-lock.json`)
 5. `legacy_react_mvp` Firebase artifacts (`firebase-applet-config.json`, `firebase-blueprint.json`, `firestore.rules`)
+6. `legacy_react_mvp` env template (`.env.example`)
 
 ## Related docs
 
